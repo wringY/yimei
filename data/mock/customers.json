@@ -1,0 +1,12 @@
+[
+  {"name": "张小美", "phone": "13800001001", "age": 28, "gender": "女", "budget_min": 3000, "budget_max": 10000, "allergy_history": null},
+  {"name": "李思思", "phone": "13800001002", "age": 35, "gender": "女", "budget_min": 10000, "budget_max": 30000, "allergy_history": "青霉素过敏"},
+  {"name": "王晓雨", "phone": "13800001003", "age": 25, "gender": "女", "budget_min": 2000, "budget_max": 6000, "allergy_history": null},
+  {"name": "陈雅芳", "phone": "13800001004", "age": 42, "gender": "女", "budget_min": 20000, "budget_max": 60000, "allergy_history": null},
+  {"name": "刘明远", "phone": "13800001005", "age": 32, "gender": "男", "budget_min": 5000, "budget_max": 20000, "allergy_history": null},
+  {"name": "赵婷婷", "phone": "13800001006", "age": 29, "gender": "女", "budget_min": 8000, "budget_max": 25000, "allergy_history": "磺胺类过敏"},
+  {"name": "孙佳佳", "phone": "13800001007", "age": 38, "gender": "女", "budget_min": 15000, "budget_max": 50000, "allergy_history": null},
+  {"name": "周晨曦", "phone": "13800001008", "age": 24, "gender": "女", "budget_min": 1500, "budget_max": 5000, "allergy_history": null},
+  {"name": "吴芸芸", "phone": "13800001009", "age": 45, "gender": "女", "budget_min": 30000, "budget_max": 100000, "allergy_history": null},
+  {"name": "郑文文", "phone": "13800001010", "age": 31, "gender": "男", "budget_min": 10000, "budget_max": 35000, "allergy_history": null}
+]
