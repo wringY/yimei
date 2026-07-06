@@ -24,6 +24,9 @@ async def _l3_gate_pass(state: AgentState) -> bool:
     redis = get_redis()
     today = date.today().isoformat()
     count = await redis.incr(f"l3_count:{today}", ttl=86400)
+    if count == -1:  # Redis 故障：fail-closed，不触发 L3
+        logger.warning("l3_gate_redis_failed", action="deny_l3")
+        return False
     if count > settings.l3_daily_limit:
         logger.warning("l3_daily_limit_reached", count=count)
         return False

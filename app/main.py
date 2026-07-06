@@ -55,6 +55,24 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("bm25_startup_failed", error=str(e))
 
+    # 构建应用级单例：retriever + compiled graph
+    try:
+        from app.services.graphrag.vector_search import VectorSearchService
+        from app.services.graphrag.graph_traversal import GraphTraversalService
+        from app.services.graphrag.retriever import HybridRetriever
+        from app.agent.graph import build_graph
+
+        neo4j = get_neo4j_driver()
+        vector_svc = VectorSearchService(milvus)
+        graph_svc = GraphTraversalService(neo4j)
+        retriever = HybridRetriever(vector_svc, graph_svc)
+        compiled_graph = build_graph(None, retriever)
+        app.state.retriever = retriever
+        app.state.compiled_graph = compiled_graph
+        logger.info("agent_graph_initialized")
+    except Exception as e:
+        logger.warning("agent_graph_init_failed", error=str(e))
+
     logger.info("app_ready")
     yield
     logger.info("app_stopping")

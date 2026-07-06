@@ -35,6 +35,7 @@ class RedisClient:
             logger.warning("redis_delete_failed", key=key, error=str(e))
 
     async def incr(self, key: str, ttl: int | None = None) -> int:
+        """原子递增，返回新值。异常时返回 -1（表示 Redis 故障，调用方应按 fail-closed 处理）。"""
         try:
             count = await self._client.incr(key)
             if ttl and count == 1:
@@ -42,7 +43,7 @@ class RedisClient:
             return count
         except Exception as e:
             logger.warning("redis_incr_failed", key=key, error=str(e))
-            return 0
+            return -1  # Sentinel: Redis 故障，调用方应 fail-closed
 
     async def hset(self, key: str, mapping: dict) -> None:
         try:
