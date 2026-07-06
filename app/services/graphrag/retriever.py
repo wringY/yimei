@@ -59,7 +59,7 @@ class HybridRetriever:
                 top_entity = candidates[0].get("content", "")[:20]
                 graph_results = await self._graph.multi_hop_search(top_entity)
                 for g in graph_results:
-                    path_text = " → ".join(g.get("path_nodes", []))
+                    path_text = " → ".join(str(n) for n in g.get("path_nodes", []))
                     if path_text not in seen_contents:
                         seen_contents.add(path_text)
                         candidates.append({"content": path_text, "source": "knowledge_graph"})
