@@ -49,3 +49,28 @@ def test_scheduler_returns_default_for_unknown_cluster():
     scheduler = FollowupScheduler()
     result = scheduler.decide_action(50, "unknown_cluster")
     assert "action" in result
+
+
+@pytest.mark.asyncio
+async def test_mark_done_calls_flush():
+    mock_db = AsyncMock()
+    mock_db.flush = AsyncMock()
+    mock_followup = MagicMock()
+    mock_followup.status = "pending"
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = mock_followup
+    mock_db.execute = AsyncMock(return_value=mock_result)
+
+    svc = CrmTracker(mock_db)
+    result = await svc.mark_done(1)
+    assert result is True
+    assert mock_followup.status == "done"
+    assert mock_followup.executed_at is not None
+    mock_db.flush.assert_called_once()
+
+
+def test_scheduler_decides_content_nurture_for_low_intent():
+    scheduler = FollowupScheduler()
+    result = scheduler.decide_action(50, "low_intent_high_potential")
+    assert result["action"] == "content_nurture"
+    assert result["urgency"] == "low"

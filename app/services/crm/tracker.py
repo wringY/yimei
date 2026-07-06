@@ -44,6 +44,7 @@ class CrmTracker:
                 return False
             followup.status = "done"
             followup.executed_at = datetime.utcnow()
+            await self._db.flush()
             return True
         except Exception as e:
             logger.warning("crm_mark_done_failed", error=str(e))
