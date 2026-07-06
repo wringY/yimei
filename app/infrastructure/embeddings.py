@@ -25,7 +25,7 @@ class Embedder:
         if not texts:
             return []
         response = self._client.embeddings.create(
-            model=EMBED_MODEL,
+            model=settings.embed_model,
             input=texts,
         )
         vectors = [item.embedding for item in response.data]

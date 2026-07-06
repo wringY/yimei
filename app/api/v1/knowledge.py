@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,7 +47,7 @@ async def create_knowledge_doc(
     # 向量写入
     milvus = get_milvus_client()
     svc = VectorSearchService(milvus)
-    ids = svc.index_chunks(doc.id, body.content, body.category)
+    ids = await asyncio.to_thread(svc.index_chunks, doc.id, body.content, body.category)
     doc.chunk_count = len(ids)
     doc.milvus_indexed = len(ids) > 0
 
@@ -57,7 +58,7 @@ async def create_knowledge_doc(
         {"id": d.id, "content": d.content, "title": d.title, "category": d.category}
         for d in all_docs
     ]
-    get_bm25_index().build(bm25_docs)
+    await asyncio.to_thread(get_bm25_index().build, bm25_docs)
 
     return KnowledgeDocOut(
         id=doc.id, title=doc.title, category=doc.category,

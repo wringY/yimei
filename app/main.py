@@ -32,6 +32,29 @@ async def lifespan(app: FastAPI):
     milvus = get_milvus_client()
     milvus.ensure_collection("knowledge_chunks", dim=1536)
     milvus.ensure_collection("user_memories", dim=1536)
+
+    # BM25 冷启动初始化：从 MySQL 加载已有文档
+    try:
+        from sqlalchemy import select
+        from app.repositories.mysql.base import AsyncSessionLocal
+        from app.repositories.mysql.models import KnowledgeDoc
+        from app.services.graphrag.bm25 import get_bm25_index
+
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(KnowledgeDoc))
+            docs = result.scalars().all()
+            if docs:
+                bm25_docs = [
+                    {"id": d.id, "content": d.content, "title": d.title, "category": d.category}
+                    for d in docs
+                ]
+                await asyncio.to_thread(get_bm25_index().build, bm25_docs)
+                logger.info("bm25_initialized_on_startup", doc_count=len(docs))
+            else:
+                logger.info("bm25_startup_skip", reason="no_docs_in_db")
+    except Exception as e:
+        logger.warning("bm25_startup_failed", error=str(e))
+
     logger.info("app_ready")
     yield
     logger.info("app_stopping")

@@ -66,6 +66,14 @@ class MilvusClient:
             logger.warning("milvus_search_failed", collection=collection, error=str(e))
             return []
 
+    def delete(self, collection: str, filter_expr: str) -> None:
+        """按 filter 表达式删除向量记录。"""
+        try:
+            self._client.delete(collection_name=collection, filter=filter_expr)
+            logger.info("milvus_deleted", collection=collection, filter=filter_expr[:50])
+        except Exception as e:
+            logger.warning("milvus_delete_failed", collection=collection, error=str(e))
+
     def ping(self) -> bool:
         try:
             self._client.list_collections()

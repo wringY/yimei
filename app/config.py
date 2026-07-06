@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["openai", "deepseek"] = "deepseek"
     llm_model: str = "deepseek-chat"
     llm_small_model: str = "deepseek-chat"
+    embed_model: str = "text-embedding-3-small"
     openai_api_key: str = ""
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
