@@ -52,6 +52,7 @@ class BaseProfileService:
             allergy_history=data.get("allergy_history"),
             budget_min=data.get("budget_min"),
             budget_max=data.get("budget_max"),
+            surgery_records=data.get("surgery_records"),
         )
         self._db.add(c)
         await self._db.flush()
@@ -65,7 +66,7 @@ class BaseProfileService:
     async def update(self, customer_id: int, data: dict) -> bool:
         try:
             result = await self._db.execute(
-                select(Customer).where(Customer.id == customer_id)
+                select(Customer).where(Customer.id == customer_id, Customer.is_active == True)  # noqa: E712
             )
             c = result.scalar_one_or_none()
             if not c:
@@ -123,6 +124,7 @@ class BaseProfileService:
             "allergy_history": c.allergy_history,
             "budget_min": c.budget_min,
             "budget_max": c.budget_max,
+            "surgery_records": c.surgery_records,
             "lifecycle_stage": c.lifecycle_stage,
             "lead_score": c.lead_score,
             "cluster": c.cluster,

@@ -21,6 +21,7 @@ class CustomerCreate(BaseModel):
     allergy_history: str | None = None
     budget_min: float | None = None
     budget_max: float | None = None
+    surgery_records: dict | None = None
 
 
 class CustomerUpdate(BaseModel):
