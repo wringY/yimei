@@ -64,3 +64,19 @@ def test_search_returns_empty_on_error():
         svc = VectorSearchService(mock_milvus)
         results = svc.search("任意")
         assert results == []
+
+
+def test_delete_by_doc_id_calls_milvus_delete():
+    mock_milvus = MagicMock()
+    mock_milvus.delete.return_value = None
+
+    with patch("app.services.graphrag.vector_search.get_embedder") as mock_emb_fn:
+        mock_emb_fn.return_value = MagicMock()
+        svc = VectorSearchService(mock_milvus)
+        svc.delete_by_doc_id(doc_id=42)
+        # 验证 delete 被调用且传入了正确的参数
+        mock_milvus.delete.assert_called_once()
+        # 验证调用的参数包含 collection 名称和 doc_id 的 filter 表达式
+        call_args = mock_milvus.delete.call_args
+        assert call_args[0][0] == "knowledge_chunks"  # COLLECTION 参数
+        assert "doc_id == 42" in call_args[1]["filter_expr"]  # filter_expr 参数
