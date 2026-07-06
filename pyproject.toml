@@ -22,6 +22,8 @@ langgraph = "^0.2.0"
 openai = "^1.30.0"
 rank-bm25 = "^0.2.2"
 sentence-transformers = ">=3.0.0,<4.0.0"
+# macOS x86_64 临时约束：本地 PyPI 缺少 torch>2.2.2 的 wheel。
+# Linux/amd64 Docker 容器不受此限制，生产部署正常。
 torch = ">=1.11.0,<2.3.0"
 xgboost = "^2.0.3"
 scikit-learn = "^1.5.0"
