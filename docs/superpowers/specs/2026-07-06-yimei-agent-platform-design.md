@@ -334,7 +334,7 @@ if L1_rules_match(state):
 
 elif is_key_action(state):
     # L2：询价、比较竞品、犹豫词等关键行为
-    result = small_model_detect(state)   # DeepSeek-V2-Lite
+    result = small_model_detect(state)   # 配置项 small_model（默认 deepseek-chat）
     redis.setex(f"reflection:{user_id}", 604800, result)
 
 elif (
@@ -381,6 +381,7 @@ crm_followups        -- 跟进记录（customer_id, action, script, status, sche
 lead_score_history   -- 分数历史（customer_id, score, cluster, features JSON）
 knowledge_docs       -- 知识库文档
 model_versions       -- XGBoost 模型版本（支持回滚）
+llm_call_logs        -- LLM 调用日志（模型名、token 用量、延迟、节点名）
 ```
 
 ### Celery 任务
@@ -404,7 +405,7 @@ model_versions       -- XGBoost 模型版本（支持回滚）
 POST   /api/v1/auth/login          JWT 登录
 POST   /api/v1/auth/refresh        刷新 Token
 
-GET    /api/v1/chat/stream         SSE 流式对话（Bearer JWT）
+GET    /api/v1/chat/stream         SSE 流式对话（Bearer JWT，?session_id=xxx&message=xxx）
 POST   /api/v1/chat/session        新建会话
 DELETE /api/v1/chat/session/{id}   清除会话
 
