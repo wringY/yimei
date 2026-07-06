@@ -90,9 +90,6 @@ services:
   milvus:
     image: milvusdb/milvus:v2.4.0
     command: milvus run standalone
-    environment:
-      ETCD_ENDPOINTS: ""
-      MINIO_ADDRESS: ""
     volumes:
       - milvus_data:/var/lib/milvus
     ports:

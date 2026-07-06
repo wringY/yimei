@@ -12,6 +12,18 @@ from app.api.v1.router import router as v1_router
 logger = structlog.get_logger(__name__)
 
 
+async def _ping_mysql() -> bool:
+    try:
+        from sqlalchemy import text
+        from app.repositories.mysql.base import AsyncSessionLocal
+        async with AsyncSessionLocal() as session:
+            await session.execute(text("SELECT 1"))
+        return True
+    except Exception as e:
+        structlog.get_logger(__name__).warning("mysql_ping_failed", error=str(e))
+        return False
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging()
@@ -53,16 +65,18 @@ async def health_check():
     neo4j = get_neo4j_driver()
     milvus = get_milvus_client()
 
-    redis_ok, neo4j_ok, milvus_ok = await asyncio.gather(
+    redis_ok, neo4j_ok, milvus_ok, mysql_ok = await asyncio.gather(
         redis.ping(),
         neo4j.ping(),
         asyncio.to_thread(milvus.ping),
+        _ping_mysql(),
     )
 
     services = {
         "redis": "ok" if redis_ok else "error",
         "neo4j": "ok" if neo4j_ok else "error",
         "milvus": "ok" if milvus_ok else "error",
+        "mysql": "ok" if mysql_ok else "error",
     }
     overall = "ok" if all(v == "ok" for v in services.values()) else "degraded"
     return {"status": overall, "services": services}
