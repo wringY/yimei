@@ -70,18 +70,22 @@ class MemoryManager:
 
     async def load(self, customer_id: int, session_id: str, query: str) -> MemoryContext:
         """并行加载四类记忆，聚合为 MemoryContext。"""
-        episodic, semantic, procedural, factual = await asyncio.gather(
-            self._episodic.load_recent(customer_id, limit=10),
-            asyncio.to_thread(self._semantic.search, customer_id, query, top_k=5),
-            self._procedural.get_all(customer_id),
-            self._factual.get(customer_id),
-        )
-        return MemoryContext(
-            episodic=episodic,
-            semantic=semantic,
-            procedural=procedural,
-            factual=factual,
-        )
+        try:
+            episodic, semantic, procedural, factual = await asyncio.gather(
+                self._episodic.load_recent(customer_id, limit=10),
+                asyncio.to_thread(self._semantic.search, customer_id, query, top_k=5),
+                self._procedural.get_all(customer_id),
+                self._factual.get(customer_id),
+            )
+            return MemoryContext(
+                episodic=episodic,
+                semantic=semantic,
+                procedural=procedural,
+                factual=factual,
+            )
+        except Exception as e:
+            logger.warning("memory_load_failed", customer_id=customer_id, error=str(e))
+            return MemoryContext()
 
     async def save_episodic(
         self,
@@ -103,3 +107,15 @@ class MemoryManager:
         if importance is None:
             importance = score_importance(content)
         return await asyncio.to_thread(self._semantic.save, customer_id, content, importance)
+
+    async def increment_procedural(
+        self, customer_id: int, key: str, amount: int = 1
+    ) -> int:
+        """递增程序记忆中的行为计数器。"""
+        return await self._procedural.increment(customer_id, key, amount)
+
+    async def update_factual(
+        self, customer_id: int, updates: dict, trigger: str = "conversation"
+    ) -> bool:
+        """更新事实记忆（带冲突检测和变更历史）。"""
+        return await self._factual.update(customer_id, updates, trigger)

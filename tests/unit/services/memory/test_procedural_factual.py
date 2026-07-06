@@ -7,11 +7,11 @@ from app.services.memory.factual import FactualMemoryService
 @pytest.mark.asyncio
 async def test_procedural_increment_accumulates():
     mock_redis = AsyncMock()
-    mock_redis.hgetall.return_value = {"price_inquiry_count": "2"}
-    mock_redis.hset = AsyncMock()
+    mock_redis.hincrby = AsyncMock(return_value=3)
     svc = ProceduralMemoryService(mock_redis)
     count = await svc.increment(1, "price_inquiry_count")
     assert count == 3
+    mock_redis.hincrby.assert_awaited_once_with("proc_mem:1", "price_inquiry_count", 1)
 
 
 @pytest.mark.asyncio

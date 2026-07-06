@@ -21,7 +21,7 @@ class SemanticMemoryService:
             self._milvus.insert(
                 COLLECTION,
                 [vector],
-                [{"customer_id": customer_id, "content": content, "importance": importance}],
+                [{"customer_id": customer_id, "content": content, "importance": importance, "memory_type": "semantic"}],
             )
             logger.info("semantic_memory_saved", customer_id=customer_id)
             return True

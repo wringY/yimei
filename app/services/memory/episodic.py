@@ -59,8 +59,12 @@ class EpisodicMemoryService:
 
     async def count(self, customer_id: int) -> int:
         try:
+            now = datetime.utcnow()
             result = await self._db.execute(
-                select(func.count()).where(EpisodicMemory.customer_id == customer_id)
+                select(func.count()).where(
+                    EpisodicMemory.customer_id == customer_id,
+                    EpisodicMemory.expires_at > now,
+                )
             )
             return result.scalar_one()
         except Exception:

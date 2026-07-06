@@ -50,6 +50,14 @@ class RedisClient:
         except Exception as e:
             logger.warning("redis_hset_failed", key=key, error=str(e))
 
+    async def hincrby(self, key: str, field: str, amount: int = 1) -> int:
+        """原子递增 Hash 中指定字段的值。"""
+        try:
+            return await self._client.hincrby(key, field, amount)
+        except Exception as e:
+            logger.warning("redis_hincrby_failed", key=key, field=field, error=str(e))
+            return 0
+
     async def hgetall(self, key: str) -> dict:
         try:
             return await self._client.hgetall(key)

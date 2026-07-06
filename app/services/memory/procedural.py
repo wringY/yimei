@@ -15,10 +15,8 @@ class ProceduralMemoryService:
 
     async def increment(self, customer_id: int, key: str, amount: int = 1) -> int:
         try:
-            data = await self.get_all(customer_id)
-            data[key] = data.get(key, 0) + amount
-            await self._redis.hset(self._key(customer_id), {key: str(data[key])})
-            return data[key]
+            result = await self._redis.hincrby(self._key(customer_id), key, amount)
+            return result
         except Exception as e:
             logger.warning("procedural_increment_failed", error=str(e))
             return 0
