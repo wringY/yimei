@@ -28,3 +28,78 @@ class MemoryContext:
         if self.procedural:
             parts.append(f"【行为模式】{self.procedural}")
         return "\n".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# 重要性评分关键词（医美场景）
+# ---------------------------------------------------------------------------
+
+HIGH_IMPORTANCE_KEYWORDS = [
+    "预约", "价格", "手术", "过敏", "禁忌", "副作用", "恢复期",
+    "多少钱", "效果", "持续", "不适合", "想做", "决定",
+]
+
+
+def score_importance(content: str) -> float:
+    """L1 规则评分：命中关键词越多，重要性越高（上限 1.0）。"""
+    content_lower = content.lower()
+    hits = sum(1 for kw in HIGH_IMPORTANCE_KEYWORDS if kw in content_lower)
+    score = min(0.3 + hits * 0.1, 1.0)
+    return round(score, 2)
+
+
+# ---------------------------------------------------------------------------
+# MemoryManager — 统一调度四类记忆
+# ---------------------------------------------------------------------------
+
+import asyncio
+
+
+class MemoryManager:
+    def __init__(
+        self,
+        episodic_svc,
+        semantic_svc,
+        procedural_svc,
+        factual_svc,
+    ):
+        self._episodic = episodic_svc
+        self._semantic = semantic_svc
+        self._procedural = procedural_svc
+        self._factual = factual_svc
+
+    async def load(self, customer_id: int, session_id: str, query: str) -> MemoryContext:
+        """并行加载四类记忆，聚合为 MemoryContext。"""
+        episodic, semantic, procedural, factual = await asyncio.gather(
+            self._episodic.load_recent(customer_id, limit=10),
+            asyncio.to_thread(self._semantic.search, customer_id, query, top_k=5),
+            self._procedural.get_all(customer_id),
+            self._factual.get(customer_id),
+        )
+        return MemoryContext(
+            episodic=episodic,
+            semantic=semantic,
+            procedural=procedural,
+            factual=factual,
+        )
+
+    async def save_episodic(
+        self,
+        customer_id: int,
+        session_id: str,
+        content: str,
+        importance: float | None = None,
+    ) -> bool:
+        if importance is None:
+            importance = score_importance(content)
+        return await self._episodic.save(customer_id, session_id, content, importance)
+
+    async def save_semantic(
+        self,
+        customer_id: int,
+        content: str,
+        importance: float | None = None,
+    ) -> bool:
+        if importance is None:
+            importance = score_importance(content)
+        return await asyncio.to_thread(self._semantic.save, customer_id, content, importance)
