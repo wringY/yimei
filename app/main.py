@@ -8,6 +8,7 @@ from app.config import settings
 from app.infrastructure.monitoring import setup_logging, setup_metrics
 from app.infrastructure.clients import get_redis, get_neo4j_driver, get_milvus_client
 from app.api.v1.router import router as v1_router
+from app.api.admin.router import router as admin_router
 
 logger = structlog.get_logger(__name__)
 
@@ -98,6 +99,7 @@ app.add_middleware(
 
 setup_metrics(app)
 app.include_router(v1_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/admin")
 
 
 @app.get("/health", tags=["infra"])
