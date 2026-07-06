@@ -59,7 +59,7 @@ class LeadScoreModel:
         try:
             X = self._extract_features(features)
             prob = float(self._xgb.predict_proba(X)[0][1])
-            score = int(round(prob * 100))
+            score = max(0, min(100, int(round(prob * 100))))
             cluster_idx = int(self._kmeans.predict(X)[0])
             cluster_name = CLUSTER_MAP.get(cluster_idx, "silent_churn_risk")
             return score, cluster_name

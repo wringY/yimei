@@ -23,6 +23,7 @@ def sync_profile_task(self, customer_id: int, session_id: str):
 async def _sync_profile(customer_id: int, session_id: str):
     from app.repositories.mysql.base import AsyncSessionLocal
     from app.services.lead_score.model import get_lead_score_model
+    from app.services.lead_score.trainer import FeatureExtractor
     from app.repositories.redis.client import RedisClient
 
     redis = RedisClient()
@@ -37,13 +38,16 @@ async def _sync_profile(customer_id: int, session_id: str):
         if not customer:
             return
 
-        features = {
-            "session_count": int(procedural_data.get("session_count", 0)),
-            "price_inquiry_count": int(procedural_data.get("price_inquiry_count", 0)),
-            "budget_tier": 2,
-            "active_days": int(procedural_data.get("active_days", 0)),
-            "intent_keyword_count": int(procedural_data.get("intent_keyword_count", 0)),
-        }
+        extractor = FeatureExtractor()
+        features = extractor.extract(
+            {
+                "session_count": int(procedural_data.get("session_count", 0)),
+                "price_inquiry_count": int(procedural_data.get("price_inquiry_count", 0)),
+                "active_days": int(procedural_data.get("active_days", 0)),
+                "intent_keyword_count": int(procedural_data.get("intent_keyword_count", 0)),
+            },
+            {"budget_min": customer.budget_min, "budget_max": customer.budget_max},
+        )
         model = get_lead_score_model()
         score, cluster = model.predict(features)
         customer.lead_score = float(score)

@@ -42,6 +42,23 @@ class FeatureExtractor:
         }
 
 
+async def save_model_version_async(version: int, xgb_path: str, kmeans_path: str) -> None:
+    """异步写入模型版本记录到 MySQL。供 train() 内部及外部调用方使用。"""
+    from app.repositories.mysql.base import AsyncSessionLocal
+    from app.repositories.mysql.models import ModelVersion
+
+    async with AsyncSessionLocal() as db:
+        record = ModelVersion(
+            model_type="xgboost+kmeans",
+            version=version,
+            file_path=xgb_path,
+            is_active=True,
+        )
+        db.add(record)
+        await db.commit()
+        logger.info("model_version_saved", version=version)
+
+
 class ModelTrainer:
     def train(
         self,
@@ -80,4 +97,9 @@ class ModelTrainer:
             pickle.dump(kmeans, f)
 
         logger.info("model_trained", version=version, samples=len(features_list))
+        import asyncio
+        try:
+            asyncio.run(save_model_version_async(version, xgb_path, kmeans_path))
+        except Exception as e:
+            logger.warning("model_version_save_failed", error=str(e))
         return xgb_path, kmeans_path

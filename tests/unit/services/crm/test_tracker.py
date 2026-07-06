@@ -74,3 +74,10 @@ def test_scheduler_decides_content_nurture_for_low_intent():
     result = scheduler.decide_action(50, "low_intent_high_potential")
     assert result["action"] == "content_nurture"
     assert result["urgency"] == "low"
+
+
+def test_scheduler_decides_recommend_entry_for_high_intent_low_budget():
+    scheduler = FollowupScheduler()
+    result = scheduler.decide_action(75, "high_intent_low_budget")
+    assert result["action"] == "recommend_entry_project"
+    assert result["urgency"] == "medium"

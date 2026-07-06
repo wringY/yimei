@@ -32,4 +32,9 @@ celery_app.conf.beat_schedule = {
         "task": "worker.tasks.score_batch.batch_score_task",
         "schedule": crontab(hour=2, minute=0),  # 每天凌晨 2 点
     },
+    "model-retrain-weekly": {
+        # 暂时复用 batch_score_task 作为占位符，后续可拆分为独立 retrain 任务
+        "task": "worker.tasks.score_batch.batch_score_task",
+        "schedule": crontab(hour=3, minute=0, day_of_week=0),  # 每周日凌晨 3 点
+    },
 }
