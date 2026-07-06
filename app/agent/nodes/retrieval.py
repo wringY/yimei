@@ -1,0 +1,34 @@
+"""retrieval_node — executes Hybrid GraphRAG retrieval and injects results into state."""
+
+from app.agent.state import AgentState
+from app.services.graphrag.retriever import HybridRetriever
+from app.infrastructure.monitoring import get_logger
+
+logger = get_logger(__name__)
+
+
+async def retrieval_node(state: AgentState, retriever: HybridRetriever) -> dict:
+    """执行 Hybrid GraphRAG 检索。"""
+    try:
+        last_query = state["messages"][-1].content if state["messages"] else ""
+        profile: dict = {}
+        if state.get("memory_context"):
+            profile = state["memory_context"].factual
+
+        results = await retriever.retrieve(
+            query=last_query,
+            intent=state.get("intent", "consultation"),
+            user_profile=profile,
+        )
+        logger.info(
+            "retrieval_done",
+            result_count=len(results),
+            session_id=state["session_id"],
+        )
+        return {"retrieval_results": results}
+    except Exception as e:
+        logger.warning("retrieval_node_failed", error=str(e))
+        return {
+            "retrieval_results": [],
+            "node_errors": state.get("node_errors", []) + [str(e)],
+        }
