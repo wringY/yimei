@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>记忆管理 — 医美智能平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="/static/app.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen" x-data="memoryPage()" x-init="init()">
+
+  <!-- 顶部导航 -->
+  <nav class="bg-white shadow-sm px-8 py-4 flex items-center justify-between">
+    <h1 class="text-xl font-bold text-gray-800">医美智能平台</h1>
+    <div class="flex gap-4 items-center">
+      <a href="/index.html" class="text-gray-600 hover:text-blue-600">总览</a>
+      <a href="/customers.html" class="text-gray-600 hover:text-blue-600">客户</a>
+      <a href="/memory.html" class="text-blue-600 font-medium">记忆</a>
+      <a href="/crm.html" class="text-gray-600 hover:text-blue-600">跟进</a>
+      <button @click="API.logout()" class="text-red-500 hover:text-red-700">退出</button>
+    </div>
+  </nav>
+
+  <div class="max-w-4xl mx-auto px-8 py-6">
+    <h2 class="text-xl font-semibold text-gray-800 mb-4">客户记忆查看</h2>
+
+    <!-- 查询栏 -->
+    <div class="flex gap-3 mb-6">
+      <input x-model="customerId" type="number" placeholder="客户 ID" class="border rounded-lg px-4 py-2 w-40 bg-white"
+             @keyup.enter="loadMemory()" />
+      <button @click="loadMemory()" class="bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700 font-medium">
+        查询
+      </button>
+      <button x-show="memory" @click="clearMemory()"
+        class="bg-red-500 text-white px-5 py-2 rounded-lg hover:bg-red-600 font-medium">
+        清理记忆
+      </button>
+    </div>
+
+    <!-- 错误提示 -->
+    <div x-show="loadError" class="mb-4 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-red-600 text-sm" x-text="loadError"></div>
+
+    <!-- 加载中 -->
+    <div x-show="loading" class="text-center py-12 text-gray-400">加载中...</div>
+
+    <!-- 记忆内容 -->
+    <div x-show="memory && !loading" class="space-y-4">
+
+      <!-- 语义记忆 -->
+      <div x-show="memory?.semantic" class="bg-white rounded-xl p-6 shadow-sm">
+        <h3 class="font-semibold text-gray-700 mb-3">语义记忆（客户画像）</h3>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <template x-for="[k, v] in Object.entries(memory?.semantic || {})">
+            <div class="flex gap-2">
+              <span class="text-gray-500 min-w-24" x-text="k + '：'"></span>
+              <span class="text-gray-800 font-medium" x-text="typeof v === 'object' ? JSON.stringify(v) : v"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- 情节记忆 -->
+      <div class="bg-white rounded-xl p-6 shadow-sm">
+        <h3 class="font-semibold text-gray-700 mb-3">
+          情节记忆
+          <span class="text-gray-400 font-normal text-sm ml-1" x-text="`（${(memory?.episodic || []).length} 条）`"></span>
+        </h3>
+        <div class="space-y-2 max-h-96 overflow-y-auto">
+          <template x-for="m in (memory?.episodic || [])">
+            <div class="border-b last:border-0 py-2 text-sm">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-gray-400 text-xs" x-text="m.created_at || m.timestamp || ''"></span>
+                <span class="text-xs text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded"
+                      x-show="m.importance != null">
+                  重要性 <span x-text="m.importance"></span>
+                </span>
+              </div>
+              <p x-text="m.content" class="text-gray-800"></p>
+            </div>
+          </template>
+          <p x-show="(memory?.episodic || []).length === 0" class="text-gray-400 text-sm py-2">暂无情节记忆</p>
+        </div>
+      </div>
+
+      <!-- 程序性记忆 -->
+      <div x-show="memory?.procedural && Object.keys(memory.procedural).length > 0" class="bg-white rounded-xl p-6 shadow-sm">
+        <h3 class="font-semibold text-gray-700 mb-3">程序性记忆（行为数据）</h3>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <template x-for="[k, v] in Object.entries(memory?.procedural || {})">
+            <div class="flex gap-2">
+              <span class="text-gray-500 min-w-28" x-text="k + '：'"></span>
+              <span class="text-gray-800 font-medium" x-text="typeof v === 'object' ? JSON.stringify(v) : v"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- 空状态提示 -->
+    <div x-show="!memory && !loading && searched" class="bg-white rounded-xl p-10 shadow-sm text-center text-gray-400">
+      <p class="text-3xl mb-2">🔍</p>
+      <p>未找到该客户的记忆数据</p>
+    </div>
+  </div>
+
+  <script>
+    function memoryPage() {
+      return {
+        customerId: '',
+        memory: null,
+        loading: false,
+        loadError: '',
+        searched: false,
+
+        async init() {
+          if (!localStorage.getItem('token')) {
+            window.location.href = '/index.html';
+            return;
+          }
+          // 支持从 URL 参数自动查询
+          const params = new URLSearchParams(window.location.search);
+          const id = params.get('id');
+          if (id) {
+            this.customerId = id;
+            await this.loadMemory();
+          }
+        },
+
+        async loadMemory() {
+          if (!this.customerId) return;
+          this.loading = true;
+          this.loadError = '';
+          this.searched = true;
+          this.memory = null;
+          try {
+            const data = await API.get(`/api/admin/memory/${this.customerId}`);
+            this.memory = data || null;
+          } catch (e) {
+            this.loadError = '查询失败：' + e.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        async clearMemory() {
+          if (!confirm(`确定清理客户 ${this.customerId} 的全部记忆？此操作不可撤销。`)) return;
+          this.loadError = '';
+          try {
+            await API.delete(`/api/admin/memory/${this.customerId}`);
+            this.memory = null;
+            this.searched = false;
+            alert('记忆已清理');
+          } catch (e) {
+            this.loadError = '清理失败：' + e.message;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>跟进管理 — 医美智能平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="/static/app.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen" x-data="crmPage()" x-init="init()">
+
+  <!-- 顶部导航 -->
+  <nav class="bg-white shadow-sm px-8 py-4 flex items-center justify-between">
+    <h1 class="text-xl font-bold text-gray-800">医美智能平台</h1>
+    <div class="flex gap-4 items-center">
+      <a href="/index.html" class="text-gray-600 hover:text-blue-600">总览</a>
+      <a href="/customers.html" class="text-gray-600 hover:text-blue-600">客户</a>
+      <a href="/memory.html" class="text-gray-600 hover:text-blue-600">记忆</a>
+      <a href="/crm.html" class="text-blue-600 font-medium">跟进</a>
+      <button @click="API.logout()" class="text-red-500 hover:text-red-700">退出</button>
+    </div>
+  </nav>
+
+  <div class="max-w-5xl mx-auto px-8 py-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-semibold text-gray-800">CRM 跟进记录</h2>
+    </div>
+
+    <!-- 说明卡片 -->
+    <div class="bg-blue-50 border border-blue-200 rounded-xl px-6 py-4 mb-6 text-sm text-blue-700">
+      <p class="font-medium mb-1">自动化跟进管理</p>
+      <p>待跟进记录由 <strong>Celery Beat</strong> 每小时自动扫描更新。系统根据客户 Lead Score 和生命周期自动生成跟进任务，
+         无需手动干预。</p>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <!-- 自动化流程说明 -->
+      <div class="bg-white rounded-xl p-6 shadow-sm">
+        <h3 class="font-semibold text-gray-700 mb-4">自动化流程</h3>
+        <div class="space-y-3 text-sm text-gray-600">
+          <div class="flex items-start gap-3">
+            <span class="bg-blue-100 text-blue-700 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">1</span>
+            <div>
+              <p class="font-medium text-gray-700">Celery Beat 触发</p>
+              <p>每小时扫描高意向客户（Lead Score &gt;= 70）</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="bg-blue-100 text-blue-700 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">2</span>
+            <div>
+              <p class="font-medium text-gray-700">生成跟进任务</p>
+              <p>根据生命周期阶段生成个性化跟进建议</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="bg-blue-100 text-blue-700 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">3</span>
+            <div>
+              <p class="font-medium text-gray-700">状态追踪</p>
+              <p>记录跟进结果，更新客户分群标签</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- API 查询入口 -->
+      <div class="bg-white rounded-xl p-6 shadow-sm">
+        <h3 class="font-semibold text-gray-700 mb-4">API 查询</h3>
+        <div class="space-y-3 text-sm">
+          <div class="bg-gray-50 rounded-lg px-3 py-2">
+            <p class="text-gray-500 text-xs mb-1">查询跟进记录</p>
+            <code class="text-gray-700">GET /api/v1/crm/followup</code>
+          </div>
+          <div class="bg-gray-50 rounded-lg px-3 py-2">
+            <p class="text-gray-500 text-xs mb-1">待跟进客户列表</p>
+            <code class="text-gray-700">GET /api/v1/crm/followup?status=pending</code>
+          </div>
+          <div class="bg-gray-50 rounded-lg px-3 py-2">
+            <p class="text-gray-500 text-xs mb-1">高意向客户</p>
+            <code class="text-gray-700">GET /api/admin/customers?cluster=high_intent_high_value</code>
+          </div>
+        </div>
+        <a href="/customers.html?cluster=high_intent_high_value"
+           class="mt-4 inline-block bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700">
+          查看高意向客户列表
+        </a>
+      </div>
+    </div>
+
+    <!-- 跟进统计（从 dashboard 数据获取） -->
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h3 class="font-semibold text-gray-700 mb-4">跟进统计</h3>
+      <div x-show="loading" class="text-gray-400 text-sm">加载中...</div>
+      <div x-show="!loading" class="grid grid-cols-3 gap-6">
+        <div class="text-center">
+          <p class="text-3xl font-bold text-orange-500" x-text="stats.pending_followups ?? '--'"></p>
+          <p class="text-sm text-gray-500 mt-1">待跟进</p>
+        </div>
+        <div class="text-center">
+          <p class="text-3xl font-bold text-green-600" x-text="stats.high_intent_customers ?? '--'"></p>
+          <p class="text-sm text-gray-500 mt-1">高意向客户</p>
+        </div>
+        <div class="text-center">
+          <p class="text-3xl font-bold text-blue-600" x-text="stats.today_conversations ?? '--'"></p>
+          <p class="text-sm text-gray-500 mt-1">今日对话</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function crmPage() {
+      return {
+        stats: {},
+        loading: false,
+
+        async init() {
+          if (!localStorage.getItem('token')) {
+            window.location.href = '/index.html';
+            return;
+          }
+          this.loading = true;
+          try {
+            this.stats = await API.get('/api/admin/dashboard') || {};
+          } catch (e) {
+            // 静默失败，显示 '--'
+          } finally {
+            this.loading = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

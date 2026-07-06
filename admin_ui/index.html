@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>医美智能平台 — 管理后台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="/static/app.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen" x-data="dashboard()" x-init="init()">
+
+  <!-- 登录弹窗 -->
+  <div x-show="!loggedIn" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 w-96 shadow-xl">
+      <h2 class="text-2xl font-bold mb-6 text-gray-800">管理员登录</h2>
+      <input x-model="loginForm.username" type="text" placeholder="用户名" class="w-full border rounded-lg px-4 py-2 mb-3" />
+      <input x-model="loginForm.password" type="password" placeholder="密码" class="w-full border rounded-lg px-4 py-2 mb-4"
+             @keyup.enter="doLogin()" />
+      <button @click="doLogin()" class="w-full bg-blue-600 text-white rounded-lg py-2 font-semibold hover:bg-blue-700">
+        登录
+      </button>
+      <p x-show="loginError" class="text-red-500 text-sm mt-2" x-text="loginError"></p>
+    </div>
+  </div>
+
+  <!-- 主界面 -->
+  <div x-show="loggedIn">
+    <!-- 顶部导航 -->
+    <nav class="bg-white shadow-sm px-8 py-4 flex items-center justify-between">
+      <h1 class="text-xl font-bold text-gray-800">医美智能平台</h1>
+      <div class="flex gap-4 items-center">
+        <a href="/index.html" class="text-blue-600 font-medium">总览</a>
+        <a href="/customers.html" class="text-gray-600 hover:text-blue-600">客户</a>
+        <a href="/memory.html" class="text-gray-600 hover:text-blue-600">记忆</a>
+        <a href="/crm.html" class="text-gray-600 hover:text-blue-600">跟进</a>
+        <button @click="API.logout()" class="text-red-500 hover:text-red-700">退出</button>
+      </div>
+    </nav>
+
+    <!-- 统计卡片 -->
+    <div class="max-w-7xl mx-auto px-8 py-6">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div class="bg-white rounded-xl p-6 shadow-sm">
+          <p class="text-gray-500 text-sm">总客户数</p>
+          <p class="text-3xl font-bold text-gray-800 mt-1" x-text="stats.total_customers ?? '--'"></p>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm">
+          <p class="text-gray-500 text-sm">今日对话数</p>
+          <p class="text-3xl font-bold text-blue-600 mt-1" x-text="stats.today_conversations ?? '--'"></p>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm">
+          <p class="text-gray-500 text-sm">高意向客户</p>
+          <p class="text-3xl font-bold text-green-600 mt-1" x-text="stats.high_intent_customers ?? '--'"></p>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm">
+          <p class="text-gray-500 text-sm">待跟进记录</p>
+          <p class="text-3xl font-bold text-orange-500 mt-1" x-text="stats.pending_followups ?? '--'"></p>
+        </div>
+      </div>
+
+      <!-- Lead Score 分布图 -->
+      <div class="bg-white rounded-xl p-6 shadow-sm">
+        <h3 class="font-semibold text-gray-700 mb-4">Lead Score 分布</h3>
+        <canvas id="scoreChart" height="80"></canvas>
+      </div>
+
+      <!-- 错误提示 -->
+      <div x-show="loadError" class="mt-4 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-red-600 text-sm" x-text="loadError"></div>
+    </div>
+  </div>
+
+  <script>
+    function dashboard() {
+      return {
+        loggedIn: !!localStorage.getItem('token'),
+        loginForm: { username: 'admin', password: 'admin123' },
+        loginError: '',
+        loadError: '',
+        stats: {},
+        chartInstance: null,
+
+        async init() {
+          if (this.loggedIn) await this.loadStats();
+        },
+
+        async doLogin() {
+          this.loginError = '';
+          try {
+            const ok = await API.login(this.loginForm.username, this.loginForm.password);
+            if (ok) {
+              this.loggedIn = true;
+              await this.loadStats();
+            } else {
+              this.loginError = '用户名或密码错误';
+            }
+          } catch (e) {
+            this.loginError = '登录失败，请检查网络';
+          }
+        },
+
+        async loadStats() {
+          this.loadError = '';
+          try {
+            const data = await API.get('/api/admin/dashboard');
+            this.stats = data || {};
+            this.$nextTick(() => this.renderChart());
+          } catch (e) {
+            this.loadError = '数据加载失败：' + e.message;
+          }
+        },
+
+        renderChart() {
+          const dist = this.stats.lead_score_distribution || {};
+          const ctx = document.getElementById('scoreChart');
+          if (!ctx) return;
+          if (this.chartInstance) {
+            this.chartInstance.destroy();
+          }
+          this.chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: Object.keys(dist),
+              datasets: [{
+                label: '客户数',
+                data: Object.values(dist),
+                backgroundColor: ['#94a3b8', '#60a5fa', '#34d399', '#f59e0b'],
+                borderRadius: 6,
+              }],
+            },
+            options: {
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { beginAtZero: true, ticks: { stepSize: 1 } },
+              },
+            },
+          });
+        },
+      };
+    }
+  </script>
+</body>
+</html>

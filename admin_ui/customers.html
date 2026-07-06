@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>客户管理 — 医美智能平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="/static/app.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen" x-data="customersPage()" x-init="init()">
+
+  <!-- 顶部导航 -->
+  <nav class="bg-white shadow-sm px-8 py-4 flex items-center justify-between">
+    <h1 class="text-xl font-bold text-gray-800">医美智能平台</h1>
+    <div class="flex gap-4 items-center">
+      <a href="/index.html" class="text-gray-600 hover:text-blue-600">总览</a>
+      <a href="/customers.html" class="text-blue-600 font-medium">客户</a>
+      <a href="/memory.html" class="text-gray-600 hover:text-blue-600">记忆</a>
+      <a href="/crm.html" class="text-gray-600 hover:text-blue-600">跟进</a>
+      <button @click="API.logout()" class="text-red-500 hover:text-red-700">退出</button>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto px-8 py-6">
+    <!-- 标题 + 过滤器 -->
+    <div class="flex items-center gap-4 mb-6">
+      <h2 class="text-xl font-semibold text-gray-800">客户列表</h2>
+      <select x-model="clusterFilter" @change="loadCustomers()" class="border rounded-lg px-3 py-1.5 text-sm bg-white">
+        <option value="">全部分群</option>
+        <option value="high_intent_high_value">高意向高价值</option>
+        <option value="high_intent_low_budget">高意向低预算</option>
+        <option value="low_intent_high_potential">低意向高潜力</option>
+        <option value="silent_churn_risk">沉默流失风险</option>
+      </select>
+      <span class="text-sm text-gray-500" x-text="customers.length ? `共 ${customers.length} 条` : ''"></span>
+    </div>
+
+    <!-- 错误提示 -->
+    <div x-show="loadError" class="mb-4 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-red-600 text-sm" x-text="loadError"></div>
+
+    <!-- 加载中 -->
+    <div x-show="loading" class="text-center py-12 text-gray-400">加载中...</div>
+
+    <!-- 客户表格 -->
+    <div x-show="!loading" class="bg-white rounded-xl shadow-sm overflow-hidden">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-gray-600 text-left">
+          <tr>
+            <th class="px-6 py-3 font-medium">ID</th>
+            <th class="px-6 py-3 font-medium">姓名</th>
+            <th class="px-6 py-3 font-medium">电话</th>
+            <th class="px-6 py-3 font-medium">Lead Score</th>
+            <th class="px-6 py-3 font-medium">分群</th>
+            <th class="px-6 py-3 font-medium">生命周期</th>
+            <th class="px-6 py-3 font-medium">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="c in customers" :key="c.id">
+            <tr class="border-t hover:bg-gray-50 transition-colors">
+              <td class="px-6 py-3 text-gray-400 text-xs" x-text="c.id"></td>
+              <td class="px-6 py-3 font-medium text-gray-800" x-text="c.name || '未知'"></td>
+              <td class="px-6 py-3 text-gray-600" x-text="c.phone || '--'"></td>
+              <td class="px-6 py-3">
+                <span class="font-bold text-lg"
+                  :class="{
+                    'text-green-600': c.lead_score >= 70,
+                    'text-blue-500': c.lead_score >= 40 && c.lead_score < 70,
+                    'text-gray-400': c.lead_score < 40
+                  }"
+                  x-text="Math.round(c.lead_score || 0)">
+                </span>
+              </td>
+              <td class="px-6 py-3">
+                <span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium"
+                  :class="{
+                    'bg-green-100 text-green-700': c.cluster === 'high_intent_high_value',
+                    'bg-blue-100 text-blue-700': c.cluster === 'high_intent_low_budget',
+                    'bg-yellow-100 text-yellow-700': c.cluster === 'low_intent_high_potential',
+                    'bg-gray-100 text-gray-600': c.cluster === 'silent_churn_risk' || !c.cluster
+                  }"
+                  x-text="clusterLabel(c.cluster)">
+                </span>
+              </td>
+              <td class="px-6 py-3 text-gray-600" x-text="c.lifecycle_stage || '--'"></td>
+              <td class="px-6 py-3">
+                <a :href="`/memory.html?id=${c.id}`" class="text-blue-500 hover:text-blue-700 text-xs">查看记忆</a>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && customers.length === 0" class="text-center text-gray-400 py-10">暂无客户数据</p>
+    </div>
+
+    <!-- 分页 -->
+    <div x-show="customers.length > 0" class="flex items-center justify-between mt-4">
+      <button @click="prevPage()" :disabled="page <= 1"
+        class="px-4 py-2 rounded-lg border text-sm disabled:opacity-40 hover:bg-gray-50">上一页</button>
+      <span class="text-sm text-gray-500">第 <span x-text="page"></span> 页</span>
+      <button @click="nextPage()" :disabled="customers.length < pageSize"
+        class="px-4 py-2 rounded-lg border text-sm disabled:opacity-40 hover:bg-gray-50">下一页</button>
+    </div>
+  </div>
+
+  <script>
+    function customersPage() {
+      return {
+        customers: [],
+        clusterFilter: '',
+        loading: false,
+        loadError: '',
+        page: 1,
+        pageSize: 20,
+
+        async init() {
+          if (!localStorage.getItem('token')) {
+            window.location.href = '/index.html';
+            return;
+          }
+          // 支持从 URL 参数读取 cluster
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('cluster')) this.clusterFilter = params.get('cluster');
+          await this.loadCustomers();
+        },
+
+        async loadCustomers() {
+          this.loading = true;
+          this.loadError = '';
+          try {
+            const params = new URLSearchParams({ page: this.page, page_size: this.pageSize });
+            if (this.clusterFilter) params.set('cluster', this.clusterFilter);
+            const data = await API.get(`/api/admin/customers?${params}`);
+            this.customers = Array.isArray(data) ? data : (data?.items || []);
+          } catch (e) {
+            this.loadError = '加载失败：' + e.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        async prevPage() {
+          if (this.page > 1) { this.page--; await this.loadCustomers(); }
+        },
+
+        async nextPage() {
+          this.page++;
+          await this.loadCustomers();
+        },
+
+        clusterLabel(cluster) {
+          const map = {
+            'high_intent_high_value': '高意向高价值',
+            'high_intent_low_budget': '高意向低预算',
+            'low_intent_high_potential': '低意向高潜力',
+            'silent_churn_risk': '沉默流失风险',
+          };
+          return map[cluster] || cluster || '--';
+        },
+      };
+    }
+  </script>
+</body>
+</html>
