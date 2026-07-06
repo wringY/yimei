@@ -1,0 +1,78 @@
+import re
+from datetime import date
+from app.agent.state import AgentState
+from app.infrastructure.llm import get_llm, get_small_llm
+from app.infrastructure.clients import get_redis
+from app.config import settings
+from app.infrastructure.monitoring import get_logger
+
+logger = get_logger(__name__)
+
+# L2 触发关键词
+L2_KEYWORDS = ["多少钱", "价格", "比较", "纠结", "不知道", "犹豫", "哪个好", "贵不贵"]
+
+
+def _is_key_action(text: str) -> bool:
+    return any(kw in text for kw in L2_KEYWORDS)
+
+
+async def _l3_gate_pass(state: AgentState) -> bool:
+    if state.get("lead_score", 0) < settings.l3_lead_score_min:
+        return False
+    if len(state.get("messages", [])) < settings.l3_min_turns * 2:
+        return False
+    redis = get_redis()
+    today = date.today().isoformat()
+    count = await redis.incr(f"l3_count:{today}", ttl=86400)
+    if count > settings.l3_daily_limit:
+        logger.warning("l3_daily_limit_reached", count=count)
+        return False
+    return True
+
+
+async def reasoning_node(state: AgentState) -> dict:
+    """三级推理门控。"""
+    try:
+        last_msg = state["messages"][-1].content if state["messages"] else ""
+
+        # L1：规则引擎，零 LLM 成本
+        if not _is_key_action(last_msg):
+            return {
+                "reflection_level": 1,
+                "reflection_output": {"level": "L1", "insights": []},
+            }
+
+        # L2：小模型轻量检测
+        if not await _l3_gate_pass(state):
+            small_llm = get_small_llm()
+            prompt = (
+                f"用户说：{last_msg}\n"
+                f"请简短分析：当前决策障碍是什么？输出JSON：{{\"barriers\": [...], \"interest_shift\": \"...\"}}"
+            )
+            response = await small_llm.ainvoke(prompt)
+            return {
+                "reflection_level": 2,
+                "reflection_output": {"level": "L2", "raw": response.content},
+            }
+
+        # L3：大模型深度推理
+        llm = get_llm()
+        memory_str = state["memory_context"].to_prompt_str() if state.get("memory_context") else ""
+        prompt = (
+            f"客户背景：{memory_str}\n"
+            f"最新消息：{last_msg}\n"
+            f"请深度分析：转化阻力、兴趣迁移趋势、当前决策障碍。"
+            f"输出JSON：{{\"barriers\": [...], \"interest_shift\": \"...\", \"conversion_obstacles\": [...]}}"
+        )
+        response = await llm.ainvoke(prompt)
+        return {
+            "reflection_level": 3,
+            "reflection_output": {"level": "L3", "raw": response.content},
+        }
+    except Exception as e:
+        logger.warning("reasoning_node_failed", error=str(e))
+        return {
+            "reflection_level": 1,
+            "reflection_output": {"level": "L1_fallback"},
+            "node_errors": state.get("node_errors", []) + [str(e)],
+        }
