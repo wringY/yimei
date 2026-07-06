@@ -1,20 +1,14 @@
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
-from app.api.deps import require_jwt
+from app.api.admin.deps import _require_admin
 from app.repositories.mysql.base import get_async_session
 from app.repositories.mysql.models import Customer, Conversation, CrmFollowup
 
 router = APIRouter()
-
-
-def _require_admin(user: dict = Depends(require_jwt)) -> dict:
-    if user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="需要管理员权限")
-    return user
 
 
 @router.get("")

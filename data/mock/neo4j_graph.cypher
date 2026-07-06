@@ -1,6 +1,3 @@
-// 清空现有数据（仅用于 Mock 初始化）
-MATCH (n) DETACH DELETE n;
-
 // 创建项目节点
 CREATE (:Project {name: "玻尿酸", category: "注射", price_min: 3000, price_max: 8000, recovery_days: 1});
 CREATE (:Project {name: "肉毒素", category: "注射", price_min: 1500, price_max: 5000, recovery_days: 1});

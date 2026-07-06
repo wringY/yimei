@@ -131,7 +131,7 @@ yimei/
 │   │   │   ├── chat.py   # 聊天端点
 │   │   │   ├── customer.py # 客户管理端点
 │   │   │   └── crm.py    # CRM 端点
-│   │   └── admin.py       # 管理后台 API
+│   │   └── admin/         # 管理后台 API (dashboard/customers/memory)
 │   ├── agent/             # LangGraph Agent
 │   │   ├── nodes.py       # Agent 节点定义
 │   │   ├── tools.py       # 工具集（知识检索/CRM/画像）

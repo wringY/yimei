@@ -43,23 +43,28 @@ async def seed_mysql():
 
 
 def seed_neo4j():
-    from app.repositories.neo4j.client import Neo4jClient
+    async def _run_neo4j():
+        from app.repositories.neo4j.client import Neo4jClient
 
-    client = Neo4jClient()
-    cypher = (Path(__file__).parent / "neo4j_graph.cypher").read_text()
-    # 按分号分割执行（跳过注释行和空语句）
-    statements = [s.strip() for s in cypher.split(";") if s.strip()]
-
-    async def _run():
+        client = Neo4jClient()
+        # 检查是否已有数据
+        check_result = await client.run_query("MATCH (p:Project) RETURN count(p) as cnt")
+        if check_result and check_result[0].get("cnt", 0) > 0:
+            print("ℹ️  Neo4j 已有数据，跳过导入")
+            await client.close()
+            return
+        # 按分号分割执行
+        cypher = (Path(__file__).parent / "neo4j_graph.cypher").read_text()
+        statements = [s.strip() for s in cypher.split(";") if s.strip() and not s.strip().startswith("//")]
         for stmt in statements:
             try:
                 await client.run_query(stmt)
             except Exception as e:
                 print(f"  ⚠️  Neo4j 语句失败（跳过）: {e}")
         await client.close()
+        print(f"✅ Neo4j 导入完成")
 
-    asyncio.run(_run())
-    print(f"✅ Neo4j 导入 {len(statements)} 条 Cypher 语句")
+    asyncio.run(_run_neo4j())
 
 
 def seed_milvus():
