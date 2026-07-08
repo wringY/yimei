@@ -45,6 +45,8 @@ docker compose exec app python data/mock/seed.py
 - **管理后台**: http://localhost（用户名：admin，密码：admin123）
 - **API 文档**: http://localhost/api/docs
 - **健康检查**: http://localhost/health
+- **Prometheus 指标**: http://localhost:9090
+- **Grafana 看板**: http://localhost:3000（用户名：admin，密码：admin，看板已自动加载）
 
 ## API 认证
 

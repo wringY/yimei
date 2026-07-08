@@ -68,7 +68,14 @@ async def reasoning_node(state: AgentState) -> dict:
                 f"用户说：{last_msg}\n"
                 f"请简短分析：当前决策障碍是什么？输出JSON：{{\"barriers\": [...], \"interest_shift\": \"...\"}}"
             )
-            response = await small_llm.ainvoke(prompt)
+            from app.infrastructure.llm_tracker import tracked_ainvoke
+            response = await tracked_ainvoke(
+                small_llm, prompt,
+                node_name="reasoning_l2",
+                session_id=state.get("session_id"),
+                customer_id=state.get("customer_id"),
+                level="l2",
+            )
             reflection = {
                 "level": "L2",
                 "raw": response.content,
@@ -90,7 +97,14 @@ async def reasoning_node(state: AgentState) -> dict:
             f"请深度分析：转化阻力、兴趣迁移趋势、当前决策障碍。"
             f"输出JSON：{{\"barriers\": [...], \"interest_shift\": \"...\", \"conversion_obstacles\": [...]}}"
         )
-        response = await llm.ainvoke(prompt)
+        from app.infrastructure.llm_tracker import tracked_ainvoke
+        response = await tracked_ainvoke(
+            llm, prompt,
+            node_name="reasoning_l3",
+            session_id=state.get("session_id"),
+            customer_id=state.get("customer_id"),
+            level="l3",
+        )
         reflection = {
             "level": "L3",
             "raw": response.content,

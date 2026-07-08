@@ -80,4 +80,10 @@ class HybridRetriever:
             final_count=len(reranked),
             intent=intent,
         )
+        # 上报 Prometheus：检索结果数分布
+        try:
+            from app.infrastructure.monitoring import RAG_RESULTS
+            RAG_RESULTS.labels(intent=intent or "unknown").observe(len(reranked))
+        except Exception:
+            pass
         return reranked

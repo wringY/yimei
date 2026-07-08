@@ -1,0 +1,94 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "title": "医美 Agent 平台 — 总览看板",
+  "uid": "yimei-overview",
+  "version": 1,
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "title": "LLM 调用速率（次/分钟）",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "sum(rate(yimei_llm_calls_total[1m])) * 60", "legendFormat": "calls/min", "refId": "A"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "title": "LLM Token 用量（按模型）",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 6, "y": 0},
+      "targets": [
+        {"expr": "sum by (model) (rate(yimei_llm_input_tokens_total[5m])) * 60", "legendFormat": "{{model}} 输入", "refId": "A"},
+        {"expr": "sum by (model) (rate(yimei_llm_output_tokens_total[5m])) * 60", "legendFormat": "{{model}} 输出", "refId": "B"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "title": "L1/L2/L3 推理级别分布",
+      "type": "piechart",
+      "gridPos": {"h": 8, "w": 6, "x": 18, "y": 0},
+      "targets": [
+        {"expr": "sum by (level) (increase(yimei_llm_calls_total[1h]))", "legendFormat": "{{level}}", "refId": "A"}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "LLM 调用延迟 P95（毫秒）",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le, node_name) (rate(yimei_llm_latency_ms_bucket[5m])))", "legendFormat": "{{node_name}} p95", "refId": "A"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "ms"}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "title": "GraphRAG 检索结果数分布",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.5, sum by (le, intent) (rate(yimei_rag_results_bucket[5m])))", "legendFormat": "{{intent}} 中位数", "refId": "A"},
+        {"expr": "histogram_quantile(0.95, sum by (le, intent) (rate(yimei_rag_results_bucket[5m])))", "legendFormat": "{{intent}} p95", "refId": "B"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 6,
+      "title": "HTTP 请求速率（按状态码）",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [
+        {"expr": "sum by (status) (rate(http_requests_total[5m])) * 60", "legendFormat": "{{status}}", "refId": "A"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []}
+    },
+    {
+      "id": 7,
+      "title": "HTTP 请求延迟 P95（秒）",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_seconds_bucket[5m])))", "legendFormat": "{{handler}}", "refId": "A"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 8,
+      "title": "LLM 调用次数（按节点，最近1小时）",
+      "type": "bargauge",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
+      "targets": [
+        {"expr": "sum by (node_name) (increase(yimei_llm_calls_total[1h]))", "legendFormat": "{{node_name}}", "refId": "A"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    }
+  ]
+}

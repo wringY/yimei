@@ -31,6 +31,7 @@ def _build_context_str(state: AgentState) -> str:
 async def generate_node(state: AgentState) -> dict:
     """生成回答（非流式存储，SSE 流式在 API 层处理）。"""
     try:
+        from app.infrastructure.llm_tracker import tracked_ainvoke
         llm = get_llm()
         context_str = _build_context_str(state)
         system_msg = SystemMessage(
@@ -38,7 +39,13 @@ async def generate_node(state: AgentState) -> dict:
         )
         messages = [system_msg] + list(state["messages"])
 
-        response = await llm.ainvoke(messages)
+        response = await tracked_ainvoke(
+            llm, messages,
+            node_name="generate",
+            session_id=state.get("session_id"),
+            customer_id=state.get("customer_id"),
+            level="default",
+        )
         token_content = response.content
         logger.info("generate_done", session_id=state["session_id"], chars=len(token_content))
         return {
@@ -69,6 +76,7 @@ async def stream_generate(state: AgentState):
     """
     try:
         from app.agent.tools import ALL_TOOLS
+        from app.infrastructure.llm_tracker import tracked_astream
 
         llm = get_llm()
         llm_with_tools = llm.bind_tools(ALL_TOOLS) if ALL_TOOLS else llm
@@ -81,7 +89,13 @@ async def stream_generate(state: AgentState):
         # 第一轮流式：可能产生文本或 tool_calls
         tool_calls = []
         collected_content = ""
-        async for chunk in llm_with_tools.astream(messages):
+        async for chunk in tracked_astream(
+            llm_with_tools, messages,
+            node_name="generate_stream",
+            session_id=state.get("session_id"),
+            customer_id=state.get("customer_id"),
+            level="default",
+        ):
             if chunk.content:
                 collected_content += chunk.content
                 yield chunk.content
@@ -105,7 +119,13 @@ async def stream_generate(state: AgentState):
                 )
 
             # 第二轮流式：基于工具结果生成最终回答
-            async for chunk in llm.astream(full_messages):
+            async for chunk in tracked_astream(
+                llm, full_messages,
+                node_name="generate_stream_final",
+                session_id=state.get("session_id"),
+                customer_id=state.get("customer_id"),
+                level="default",
+            ):
                 if chunk.content:
                     yield chunk.content
     except Exception as e:
