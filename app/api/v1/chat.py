@@ -13,6 +13,7 @@ from app.api.deps import require_jwt
 from app.agent.state import make_initial_state
 from app.agent.nodes.intent import intent_node
 from app.agent.nodes.memory_load import memory_load_node
+from app.agent.nodes.query_rewrite import query_rewrite_node
 from app.agent.nodes.retrieval import retrieval_node
 from app.agent.nodes.reasoning import reasoning_node
 from app.agent.nodes.generate import stream_generate
@@ -45,12 +46,14 @@ async def _stream_agent_response(
 
             # 1. 意图识别
             state.update(await intent_node(state))
-            # 2. 记忆加载（含 lead_score 注入）
+            # 2. Query 改写（口语化 → 检索友好关键词）
+            state.update(await query_rewrite_node(state))
+            # 3. 记忆加载（含 lead_score 注入）
             state.update(await memory_load_node(state, memory_manager))
-            # 3. GraphRAG 检索
+            # 4. GraphRAG 检索（使用改写后的 query）
             if retriever:
                 state.update(await retrieval_node(state, retriever))
-            # 4. 三级推理
+            # 5. 三级推理
             state.update(await reasoning_node(state))
 
         # 5. 真实流式生成（db session 已释放，不阻塞）

@@ -49,6 +49,9 @@ class AgentState(TypedDict):
     # Retrieval results
     retrieval_results: list[dict]
 
+    # Rewritten query for better retrieval (query rewrite node output)
+    rewritten_query: str
+
     # Reasoning level and output
     reflection_level: int  # 1 / 2 / 3
     reflection_output: dict  # Memory Reflection processing results
@@ -89,6 +92,7 @@ def make_initial_state(
         intent="consultation",
         memory_context=None,
         retrieval_results=[],
+        rewritten_query="",
         reflection_level=1,
         reflection_output={},
         lead_score=0.0,

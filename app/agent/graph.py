@@ -5,6 +5,7 @@ from langgraph.graph import StateGraph, END
 from app.agent.state import AgentState
 from app.agent.nodes.intent import intent_node
 from app.agent.nodes.memory_load import memory_load_node
+from app.agent.nodes.query_rewrite import query_rewrite_node
 from app.agent.nodes.retrieval import retrieval_node
 from app.agent.nodes.reasoning import reasoning_node
 from app.agent.nodes.generate import generate_node
@@ -31,6 +32,7 @@ def build_graph(memory_manager: MemoryManager, retriever: HybridRetriever):
     # 注册节点（通过闭包注入依赖）
     # Note: node name "intent" conflicts with AgentState key "intent", so we use "detect_intent"
     graph.add_node("detect_intent", intent_node)
+    graph.add_node("query_rewrite", query_rewrite_node)
 
     async def _memory_load(s):
         return await memory_load_node(s, memory_manager)
@@ -44,14 +46,15 @@ def build_graph(memory_manager: MemoryManager, retriever: HybridRetriever):
     graph.add_node("generate", generate_node)
     graph.add_node("profile_update", profile_update_node)
 
-    # 边定义：detect_intent → memory_load → retrieval → reasoning → generate → profile_update → END
+    # 边定义：detect_intent → query_rewrite → memory_load → retrieval → reasoning → generate → profile_update → END
     graph.set_entry_point("detect_intent")
-    graph.add_edge("detect_intent", "memory_load")
+    graph.add_edge("detect_intent", "query_rewrite")
+    graph.add_edge("query_rewrite", "memory_load")
     graph.add_edge("memory_load", "retrieval")
     graph.add_edge("retrieval", "reasoning")
     graph.add_edge("reasoning", "generate")
     graph.add_edge("generate", "profile_update")
     graph.add_edge("profile_update", END)
 
-    logger.info("graph_compiled", nodes=["detect_intent", "memory_load", "retrieval", "reasoning", "generate", "profile_update"])
+    logger.info("graph_compiled", nodes=["detect_intent", "query_rewrite", "memory_load", "retrieval", "reasoning", "generate", "profile_update"])
     return graph.compile()

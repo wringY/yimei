@@ -10,6 +10,7 @@ celery_app = Celery(
         "worker.tasks.crm_followup",
         "worker.tasks.profile_sync",
         "worker.tasks.score_batch",
+        "worker.tasks.script_generation",
     ],
 )
 
@@ -36,5 +37,10 @@ celery_app.conf.beat_schedule = {
         # 暂时复用 batch_score_task 作为占位符，后续可拆分为独立 retrain 任务
         "task": "worker.tasks.score_batch.batch_score_task",
         "schedule": crontab(hour=3, minute=0, day_of_week=0),  # 每周日凌晨 3 点
+    },
+    "generate-scripts-hourly": {
+        "task": "worker.tasks.script_generation.generate_scripts_task",
+        "schedule": crontab(minute=15),  # 每小时第 15 分钟，错开 crm_followup
+        "args": (50,),
     },
 }

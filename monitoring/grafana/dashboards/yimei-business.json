@@ -1,0 +1,89 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "title": "医美 Agent 平台 — 业务运营看板",
+  "uid": "yimei-business",
+  "version": 1,
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "1m",
+  "time": {"from": "now-24h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "title": "客户转化漏斗",
+      "type": "bargauge",
+      "gridPos": {"h": 10, "w": 12, "x": 0, "y": 0},
+      "description": "各生命周期阶段客户数（近30天活跃）。数据源：/api/admin/analytics/funnel",
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "options": {"orientation": "horizontal", "displayMode": "gradient"}
+    },
+    {
+      "id": 2,
+      "title": "整体转化率",
+      "type": "stat",
+      "gridPos": {"h": 5, "w": 6, "x": 12, "y": 0},
+      "description": "成交客户占比（converted + repurchase / total）",
+      "fieldConfig": {"defaults": {"unit": "percent", "thresholds": {"mode": "absolute", "steps": [
+        {"color": "red", "value": null},
+        {"color": "yellow", "value": 5},
+        {"color": "green", "value": 15}
+      ]}}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "title": "近30天活跃客户数",
+      "type": "stat",
+      "gridPos": {"h": 5, "w": 6, "x": 18, "y": 0},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "title": "项目热度 TOP10",
+      "type": "bargauge",
+      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 5},
+      "description": "近30天对话中被提及最多的项目类别。数据源：/api/admin/analytics/project-popularity",
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "options": {"orientation": "horizontal", "displayMode": "gradient"}
+    },
+    {
+      "id": 5,
+      "title": "Lead Score 分布",
+      "type": "piechart",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 10},
+      "description": "数据源：/api/admin/analytics/lead-score-distribution"
+    },
+    {
+      "id": 6,
+      "title": "客户分群分布",
+      "type": "piechart",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 10}
+    },
+    {
+      "id": 7,
+      "title": "CRM 跟进完成率",
+      "type": "gauge",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 10},
+      "description": "已完成跟进占比",
+      "fieldConfig": {"defaults": {
+        "unit": "percent",
+        "min": 0, "max": 100,
+        "thresholds": {"mode": "absolute", "steps": [
+          {"color": "red", "value": null},
+          {"color": "yellow", "value": 40},
+          {"color": "green", "value": 70}
+        ]}
+      }, "overrides": []}
+    },
+    {
+      "id": 8,
+      "title": "LLM 调用趋势（按节点，实时）",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 18},
+      "targets": [
+        {"expr": "sum by (node_name) (rate(yimei_llm_calls_total[5m])) * 60", "legendFormat": "{{node_name}}", "refId": "A"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []}
+    }
+  ]
+}
