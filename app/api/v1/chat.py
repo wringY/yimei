@@ -1,4 +1,8 @@
-"""SSE chat stream API for the medical aesthetics platform agent."""
+"""SSE chat stream API for the medical aesthetics platform agent.
+
+手动编排 LangGraph 节点以实现真实流式输出（llm.astream）。
+compiled_graph 保留用于非流式场景与测试。
+"""
 
 import json
 import uuid
@@ -6,6 +10,14 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.deps import require_jwt
+from app.agent.state import make_initial_state
+from app.agent.nodes.intent import intent_node
+from app.agent.nodes.memory_load import memory_load_node
+from app.agent.nodes.retrieval import retrieval_node
+from app.agent.nodes.reasoning import reasoning_node
+from app.agent.nodes.generate import stream_generate
+from app.agent.nodes.profile_update import profile_update_node
+from langchain_core.messages import AIMessage
 from app.infrastructure.monitoring import get_logger
 
 logger = get_logger(__name__)
@@ -19,23 +31,41 @@ async def _stream_agent_response(
     message: str,
     customer_id: int | None,
 ):
-    """执行 Agent 图并以 SSE 格式流式输出。"""
+    """手动编排 Agent 节点 + 真实流式 LLM 输出。"""
+    from app.repositories.mysql.base import AsyncSessionLocal
+    from app.services.memory.manager import build_memory_manager
+
+    state = make_initial_state(session_id, user_id, message, customer_id)
+    retriever = getattr(request.app.state, "retriever", None)
+
     try:
-        from app.agent.state import make_initial_state
+        # 为本请求创建请求级 db session + MemoryManager
+        async with AsyncSessionLocal() as db:
+            memory_manager = await build_memory_manager(db)
 
-        state = make_initial_state(session_id, user_id, message, customer_id)
-        graph = request.app.state.compiled_graph
+            # 1. 意图识别
+            state.update(await intent_node(state))
+            # 2. 记忆加载（含 lead_score 注入）
+            state.update(await memory_load_node(state, memory_manager))
+            # 3. GraphRAG 检索
+            if retriever:
+                state.update(await retrieval_node(state, retriever))
+            # 4. 三级推理
+            state.update(await reasoning_node(state))
 
-        final_state = await graph.ainvoke(state)
-        tokens = final_state.get("generated_tokens") or [""]
-        content = tokens[0]
+        # 5. 真实流式生成（db session 已释放，不阻塞）
+        full_content = ""
+        async for token in stream_generate(state):
+            full_content += token
+            chunk = json.dumps({"token": token}, ensure_ascii=False)
+            yield f"data: {chunk}\n\n"
 
-        # 模拟流式输出（按句子分块）
-        sentences = content.split("。")
-        for sentence in sentences:
-            if sentence.strip():
-                chunk = json.dumps({"token": sentence + "。"}, ensure_ascii=False)
-                yield f"data: {chunk}\n\n"
+        # 把完整回答塞回 state，供 profile_update 使用
+        state["messages"] = list(state.get("messages", [])) + [AIMessage(content=full_content)]
+        state["generated_tokens"] = [full_content]
+
+        # 6. 异步触发画像/记忆更新（发 Celery 任务，不阻塞）
+        await profile_update_node(state)
 
         yield "data: [DONE]\n\n"
     except Exception as e:

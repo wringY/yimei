@@ -1,4 +1,4 @@
-import re
+import json
 from datetime import date
 from app.agent.state import AgentState
 from app.infrastructure.llm import get_llm, get_small_llm
@@ -8,12 +8,28 @@ from app.infrastructure.monitoring import get_logger
 
 logger = get_logger(__name__)
 
+# 与 InferredProfileService 保持一致的 Redis key 前缀和 TTL
+REFLECTION_KEY_PREFIX = "reflection"
+REFLECTION_TTL = 604800  # 7 天
+
 # L2 触发关键词
 L2_KEYWORDS = ["多少钱", "价格", "比较", "纠结", "不知道", "犹豫", "哪个好", "贵不贵"]
 
 
 def _is_key_action(text: str) -> bool:
     return any(kw in text for kw in L2_KEYWORDS)
+
+
+async def _save_reflection(customer_id: int, reflection: dict) -> None:
+    """将 Memory Reflection 写入 Redis（TTL 7天），供 CRM 策略读取。"""
+    if not customer_id:
+        return
+    try:
+        redis = get_redis()
+        key = f"{REFLECTION_KEY_PREFIX}:{customer_id}"
+        await redis.set(key, json.dumps(reflection, ensure_ascii=False), ttl=REFLECTION_TTL)
+    except Exception as e:
+        logger.warning("reflection_save_failed", customer_id=customer_id, error=str(e))
 
 
 async def _l3_gate_pass(state: AgentState) -> bool:
@@ -53,9 +69,16 @@ async def reasoning_node(state: AgentState) -> dict:
                 f"请简短分析：当前决策障碍是什么？输出JSON：{{\"barriers\": [...], \"interest_shift\": \"...\"}}"
             )
             response = await small_llm.ainvoke(prompt)
+            reflection = {
+                "level": "L2",
+                "raw": response.content,
+                "barriers_detected": True,
+            }
+            customer_id = state.get("customer_id") or 0
+            await _save_reflection(customer_id, reflection)
             return {
                 "reflection_level": 2,
-                "reflection_output": {"level": "L2", "raw": response.content},
+                "reflection_output": reflection,
             }
 
         # L3：大模型深度推理
@@ -68,9 +91,16 @@ async def reasoning_node(state: AgentState) -> dict:
             f"输出JSON：{{\"barriers\": [...], \"interest_shift\": \"...\", \"conversion_obstacles\": [...]}}"
         )
         response = await llm.ainvoke(prompt)
+        reflection = {
+            "level": "L3",
+            "raw": response.content,
+            "deep_analysis": True,
+        }
+        customer_id = state.get("customer_id") or 0
+        await _save_reflection(customer_id, reflection)
         return {
             "reflection_level": 3,
-            "reflection_output": {"level": "L3", "raw": response.content},
+            "reflection_output": reflection,
         }
     except Exception as e:
         logger.warning("reasoning_node_failed", error=str(e))

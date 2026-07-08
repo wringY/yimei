@@ -27,6 +27,8 @@ class FactualMemoryService:
                 "allergy_history": customer.allergy_history,
                 "budget_min": customer.budget_min,
                 "budget_max": customer.budget_max,
+                "lead_score": float(customer.lead_score or 0.0),
+                "cluster": customer.cluster.value if customer.cluster else None,
             }
         except Exception as e:
             logger.warning("factual_get_failed", error=str(e))

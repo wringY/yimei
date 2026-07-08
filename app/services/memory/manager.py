@@ -119,3 +119,25 @@ class MemoryManager:
     ) -> bool:
         """更新事实记忆（带冲突检测和变更历史）。"""
         return await self._factual.update(customer_id, updates, trigger)
+
+
+async def build_memory_manager(db_session) -> MemoryManager:
+    """请求级工厂：用给定 db session 构建四类记忆服务并组装 MemoryManager。
+
+    由于 EpisodicMemoryService / FactualMemoryService 依赖请求级 AsyncSession，
+    MemoryManager 不能做成进程级单例，需在每个请求中创建。
+    """
+    from app.services.memory.episodic import EpisodicMemoryService
+    from app.services.memory.semantic import SemanticMemoryService
+    from app.services.memory.procedural import ProceduralMemoryService
+    from app.services.memory.factual import FactualMemoryService
+    from app.infrastructure.clients import get_milvus_client, get_redis
+
+    milvus = get_milvus_client()
+    redis = get_redis()
+    return MemoryManager(
+        episodic_svc=EpisodicMemoryService(db_session),
+        semantic_svc=SemanticMemoryService(milvus),
+        procedural_svc=ProceduralMemoryService(redis),
+        factual_svc=FactualMemoryService(db_session),
+    )
