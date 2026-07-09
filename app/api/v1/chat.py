@@ -59,6 +59,14 @@ async def _stream_agent_response(
         # 5. 真实流式生成（db session 已释放，不阻塞）
         full_content = ""
         async for token in stream_generate(state):
+            # 检测客户端是否已断开，避免继续生成浪费 token
+            if await request.is_disconnected():
+                logger.info(
+                    "client_disconnected",
+                    session_id=session_id,
+                    generated_chars=len(full_content),
+                )
+                break
             full_content += token
             chunk = json.dumps({"token": token}, ensure_ascii=False)
             yield f"data: {chunk}\n\n"
@@ -80,7 +88,7 @@ async def _stream_agent_response(
 @router.get("/stream")
 async def chat_stream(
     request: Request,
-    message: str = Query(..., description="用户消息"),
+    message: str = Query(..., max_length=5000, description="用户消息（最长 5000 字符）"),
     session_id: str = Query(default_factory=lambda: str(uuid.uuid4())),
     customer_id: int | None = Query(default=None),
     user: dict = Depends(require_jwt),

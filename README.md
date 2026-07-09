@@ -109,6 +109,55 @@ name,phone,age,service_interest
 李四,13800138001,32,隆鼻
 ```
 
+## 核心功能
+
+### Agent 工作流（7 节点）
+
+```
+用户消息 → 意图识别 → Query改写 → 记忆加载 → GraphRAG检索 → 三级推理 → 流式生成 → 画像更新
+```
+
+- **Query 改写**：口语问题（"玻尿酸打完能喝酒吗"）→ 检索关键词（"玻尿酸 注射 术后 饮酒 禁忌"），提升召回率
+- **三级推理门控**：L1 规则（零成本）→ L2 小模型 → L3 大模型（高价值客户深度分析 + 更新推断画像）
+- **Tool Calling**：Agent 可自主调用 search/recommend/score/crm 四个工具
+- **真实流式**：`llm.astream` 逐 token 输出，客户端断开自动停止生成
+
+### Hybrid GraphRAG
+
+BM25（jieba 分词）+ Milvus 向量检索 + Neo4j 多跳推理 + CrossEncoder 重排序 → Top5
+
+### 四类认知记忆
+
+| 类型 | 存储 | 用途 |
+|------|------|------|
+| 情节记忆 | MySQL（TTL 90天）| 近期对话事件 |
+| 语义记忆 | Milvus | 抽象偏好摘要 |
+| 程序记忆 | Redis Hash | 行为计数（询价次数等）|
+| 事实记忆 | MySQL | 姓名/过敏史/预算 |
+
+### Lead Score + CRM
+
+- XGBoost 评分（0-100）+ K-Means 四群体分群
+- **AI 话术生成**：基于客户画像 + Memory Reflection，LLM 生成个性化跟进话术（6 种场景）
+- Celery Beat 定时任务：每小时扫描跟进、批量生成话术、每天重算评分
+
+### 可观测性
+
+- **Prometheus** http://localhost:9090 — 采集 LLM 调用、token 用量、检索延迟指标
+- **Grafana** http://localhost:3000（admin/admin）— 两个看板：
+  - **技术总览**：LLM 调用速率、token 用量、L1/L2/L3 分布、延迟 P95、RAG 结果数
+  - **业务运营**：转化漏斗、项目热度、Lead Score 分布、CRM 完成率
+- **LLM 调用追踪**：每次 LLM 调用记录到 `llm_call_logs` 表（model/tokens/latency/node）
+
+### Admin Analytics API
+
+```
+GET /api/admin/analytics/funnel                  转化漏斗（6阶段转化率）
+GET /api/admin/analytics/project-popularity      项目热度 TOP N
+GET /api/admin/analytics/crm-stats               CRM 跟进统计
+GET /api/admin/analytics/lead-score-distribution 分数+分群分布
+```
+
 ## 运行测试
 
 ```bash
